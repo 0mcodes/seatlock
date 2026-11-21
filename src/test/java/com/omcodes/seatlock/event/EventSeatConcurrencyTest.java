@@ -1,7 +1,6 @@
-package com.omcodes.seatlock;
+package com.omcodes.seatlock.event;
 
 import com.omcodes.seatlock.TestcontainersConfiguration;
-import com.omcodes.seatlock.event.*;
 import com.omcodes.seatlock.venue.Venue;
 import com.omcodes.seatlock.venue.VenueRepository;
 import com.omcodes.seatlock.venue.VenueSeat;
@@ -14,7 +13,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.shaded.org.checkerframework.checker.units.qual.A;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -109,6 +107,9 @@ class EventSeatConcurrencyTest {
     @AfterEach
     void cleanUp(){
         eventSeatRepository.deleteAll();
+        eventRepository.deleteAll();
+        venueSeatRepository.deleteAll();
+        venueRepository.deleteAll();
     }
 
 }
