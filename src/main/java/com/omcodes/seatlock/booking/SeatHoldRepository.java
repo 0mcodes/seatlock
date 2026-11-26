@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Collection;
 
 public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
 
@@ -18,4 +19,6 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
                                       @Param("eventId") Long eventId);
 
     List<SeatHold> findTop100ByExpiresAtLessThanEqualOrderByExpiresAtAsc(Instant now);
+
+    List<SeatHold> findByEventSeatIdIn(Collection<Long> eventSeatIds);
 }

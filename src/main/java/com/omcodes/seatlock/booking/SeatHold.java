@@ -41,7 +41,7 @@ public class SeatHold {
         this.expiresAt = now.plus(ttl);
     }
 
-    public Boolean isExpired(Instant now){
+    public boolean isExpired(Instant now){
         return !expiresAt.isAfter(now);
     }
 }
