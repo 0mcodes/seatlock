@@ -66,7 +66,7 @@ public class HoldService {
     }
 
     public HoldResult holdSeats(Long userId, Long eventId, List<Long> seatIds){
-        validate(seatIds);
+        validateSeatIds(seatIds);
         try {
             return tx.execute(status -> doHold(userId,eventId,seatIds));
         }catch (OptimisticLockingFailureException e){
@@ -79,7 +79,7 @@ public class HoldService {
         }
     }
 
-    private void validate(List<Long> seatIds){
+    static void validateSeatIds(List<Long> seatIds){
         if(seatIds==null || seatIds.isEmpty()){
             throw new InvalidRequestException("At least one seat is required.");
         }
@@ -94,7 +94,7 @@ public class HoldService {
         }
     }
 
-    private boolean isUniqueViolation(DataIntegrityViolationException e){
+    static boolean isUniqueViolation(DataIntegrityViolationException e){
         Throwable root = NestedExceptionUtils.getMostSpecificCause(e);
         return root instanceof SQLException sql && UNIQUE_VIOLATION.equals(sql.getSQLState());
     }
