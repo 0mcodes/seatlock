@@ -1,4 +1,7 @@
 package com.omcodes.seatlock.common.exception;
 
-public class IdempotencyKeyReusedException ex{
+public class IdempotencyKeyReusedException extends RuntimeException {
+    public IdempotencyKeyReusedException() {
+        super("This Idempotency-Key was already used for a different request.");
+    }
 }

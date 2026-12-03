@@ -57,18 +57,20 @@ public class BookingService {
         this.readOnlyTx.setReadOnly(true);
     }
 
-    public BookingResult confirm(Long userId, Long eventId, List<Long> seatIds,String idempotencyKey){
+    public BookingResult confirm(Long userId, Long eventId, List<Long> seatIds, String idempotencyKey) {
         HoldService.validateSeatIds(seatIds);
-        validate(idempotencyKey);
-        try{
-            return tx.execute(status -> doConfirm(userId,eventId,seatIds,idempotencyKey));
-        }catch (OptimisticLockingFailureException e){
-            return replayOrConflict(userId,eventId,seatIds,idempotencyKey);
-        }catch (DataIntegrityViolationException e){
-            if (HoldService.isUniqueViolation(e)){
-                return replayOrConflict(userId,eventId,seatIds,idempotencyKey);
+        validateKey(idempotencyKey);
+        try {
+            return tx.execute(status -> doConfirm(userId, eventId, seatIds, idempotencyKey));
+        } catch (OptimisticLockingFailureException e) {
+            return replayOrConflict(userId, eventId, seatIds, idempotencyKey);
+        } catch (DataIntegrityViolationException e) {
+            if (HoldService.isUniqueViolation(e)) {
+                return replayOrConflict(userId, eventId, seatIds, idempotencyKey);
             }
             throw e;
+        } catch (ConflictException e) {
+            return replayOrThrow(userId, eventId, seatIds, idempotencyKey, e);
         }
     }
 
@@ -78,15 +80,21 @@ public class BookingService {
         }
     }
 
-    private BookingResult replayOrConflict(Long userId, Long eventId, List<Long> seatIds, String key){
+    private BookingResult replayOrConflict(Long userId, Long eventId, List<Long> seatIds, String key) {
+        return replayOrThrow(userId, eventId, seatIds, key,
+                new ConflictException("Your seat holds changed while confirming. Check your holds and try again."));
+    }
+
+    private BookingResult replayOrThrow(Long userId, Long eventId, List<Long> seatIds,
+                                        String key, RuntimeException failure) {
         BookingResult existing = readOnlyTx.execute(status ->
-                bookingRepository.findByUserIdAndIdempotencyKey(userId,key)
-                        .map(booking -> replay(booking,eventId,seatIds))
+                bookingRepository.findByUserIdAndIdempotencyKey(userId, key)
+                        .map(booking -> replay(booking, eventId, seatIds))
                         .orElse(null));
-        if (existing!=null){
+        if (existing != null) {
             return existing;
         }
-        throw new ConflictException("Your seat holds changed while confirming. Check your holds and try again");
+        throw failure;
     }
 
     private BookingResult replay(Booking existing,Long eventId,List<Long> seatIds){
@@ -102,7 +110,7 @@ public class BookingService {
         return toResult(existing,true);
     }
 
-    private BookingRepository doConfirm(Long userId, Long eventId, List<Long> seatIds, String key){
+    private BookingResult   doConfirm(Long userId, Long eventId, List<Long> seatIds, String key){
         Instant now = clock.instant();
 
         var existing = bookingRepository.findByUserIdAndIdempotencyKey(userId,key);
