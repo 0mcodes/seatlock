@@ -116,4 +116,74 @@ class BookingServiceTest {
                 .filter(item -> item.getStatus() == BookingItemStatus.ACTIVE)
                 .count();
     }
+
+    @Test
+    void confirmsBookingFromHolds(){
+        Fixture f = createEvent(3);
+        Long brajesh = createUser("brajesh");
+        List<Long> seats = f.seatIds().subList(0,2);
+        holdService.holdSeats(brajesh,f.eventId(),seats);
+
+        BookingResult result = bookingService.confirm(brajesh, f.eventId(), seats, "key-1");
+
+        assertThat(result.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(result.replayed()).isFalse();
+        assertThat(result.totalAmount()).isEqualByComparingTo("1000.00");
+        assertThat(result.seatIds()).containsExactlyInAnyOrderElementsOf(seats);
+        assertThat(statusOf(seats.get(0))).isEqualTo(SeatStatus.BOOKED);
+        assertThat(statusOf(seats.get(1))).isEqualTo(SeatStatus.BOOKED);
+        assertThat(statusOf(f.seatIds().get(2))).isEqualTo(SeatStatus.AVAILABLE);
+        assertThat(seatHoldRepository.count()).isZero();
+        assertThat(bookingRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void retryWithSameKeyReturnsOriginalBooking() {
+        Fixture f = createEvent(2);
+        Long priya = createUser("priya");
+        List<Long> seats = f.seatIds();
+        holdService.holdSeats(priya, f.eventId(), seats);
+
+        BookingResult first = bookingService.confirm(priya, f.eventId(), seats, "key-1");
+        BookingResult second = bookingService.confirm(priya, f.eventId(), seats, "key-1");
+
+        assertThat(second.replayed()).isTrue();
+        assertThat(second.bookingId()).isEqualTo(first.bookingId());
+        assertThat(bookingRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void sameKeyWithDifferentSeats_isRejected() {
+        Fixture f = createEvent(2);
+        Long priya = createUser("priya");
+        Long seat0 = f.seatIds().get(0);
+        Long seat1 = f.seatIds().get(1);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat0, seat1));
+        bookingService.confirm(priya, f.eventId(), List.of(seat0), "key-1");
+
+        assertThatThrownBy(() -> bookingService.confirm(priya, f.eventId(), List.of(seat1), "key-1"))
+                .isInstanceOf(IdempotencyKeyReusedException.class);
+
+        assertThat(statusOf(seat1)).isEqualTo(SeatStatus.HELD);
+        assertThat(bookingRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void sameKeyFromDifferentUsers_isAllowed() {
+        Fixture f = createEvent(2);
+        Long priya = createUser("priya");
+        Long rahul = createUser("rahul");
+        Long seat0 = f.seatIds().get(0);
+        Long seat1 = f.seatIds().get(1);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat0));
+        holdService.holdSeats(rahul, f.eventId(), List.of(seat1));
+
+        BookingResult a = bookingService.confirm(priya, f.eventId(), List.of(seat0), "same-key");
+        BookingResult b = bookingService.confirm(rahul, f.eventId(), List.of(seat1), "same-key");
+
+        assertThat(a.replayed()).isFalse();
+        assertThat(b.replayed()).isFalse();
+        assertThat(a.bookingId()).isNotEqualTo(b.bookingId());
+        assertThat(bookingRepository.count()).isEqualTo(2);
+    }
 }
