@@ -1,1 +1,4 @@
 com\omcodes\seatlock\SeatlockApplication.class
+com\omcodes\seatlock\support\TestClockConfig.class
+com\omcodes\seatlock\support\MutableClock.class
+com\omcodes\seatlock\booking\BookingServiceTest.class
