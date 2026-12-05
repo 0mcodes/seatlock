@@ -186,4 +186,97 @@ class BookingServiceTest {
         assertThat(a.bookingId()).isNotEqualTo(b.bookingId());
         assertThat(bookingRepository.count()).isEqualTo(2);
     }
+
+    @Test
+    void expiredHold_cannotBeConfirmed() {
+        Fixture f = createEvent(1);
+        Long priya = createUser("priya");
+        Long seat = f.seatIds().get(0);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat));
+        clock.advance(TTL);
+
+        assertThatThrownBy(() -> bookingService.confirm(priya, f.eventId(), List.of(seat), "key-1"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("expired");
+
+        assertThat(bookingRepository.count()).isZero();
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.HELD);
+    }
+
+    @Test
+    void someoneElseHold_cannotBeConfirmed(){
+        Fixture f = createEvent(1);
+        Long priya = createUser("priya");
+        Long rahul = createUser("rahul");
+        Long seat = f.seatIds().get(0);
+        holdService.holdSeats(priya,f.eventId(),List.of(seat));
+
+        assertThatThrownBy(()->bookingService.confirm(rahul,f.eventId(),List.of(seat),"key-r"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("do not hold");
+
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.HELD);
+        assertThat(bookingRepository.count()).isZero();
+    }
+
+    @Test
+    void cancelFreesSeatForResale() {
+        Fixture f = createEvent(1);
+        Long priya = createUser("priya");
+        Long rahul = createUser("rahul");
+        Long seat = f.seatIds().get(0);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat));
+        BookingResult first = bookingService.confirm(priya, f.eventId(), List.of(seat), "key-p");
+
+        BookingResult cancelled = bookingService.cancel(priya, first.bookingId());
+
+        assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.AVAILABLE);
+
+        holdService.holdSeats(rahul, f.eventId(), List.of(seat));
+        BookingResult second = bookingService.confirm(rahul, f.eventId(), List.of(seat), "key-r");
+
+        assertThat(second.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.BOOKED);
+        assertThat(activeItems(first.bookingId())).isZero();
+        assertThat(activeItems(second.bookingId())).isEqualTo(1);
+    }
+
+    @Test
+    void cancellingTwice_doesNotTouchSeatNowHeldBySomeoneElse() {
+        Fixture f = createEvent(1);
+        Long priya = createUser("priya");
+        Long rahul = createUser("rahul");
+        Long seat = f.seatIds().get(0);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat));
+        BookingResult booking = bookingService.confirm(priya, f.eventId(), List.of(seat), "key-p");
+        bookingService.cancel(priya, booking.bookingId());
+        holdService.holdSeats(rahul, f.eventId(), List.of(seat));
+
+        BookingResult again = bookingService.cancel(priya, booking.bookingId());
+
+        assertThat(again.status()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(again.bookingId()).isEqualTo(booking.bookingId());
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.HELD);
+        assertThat(seatHoldRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void cannotCancelAnotherUsersBooking() {
+        Fixture f = createEvent(1);
+        Long priya = createUser("priya");
+        Long rahul = createUser("rahul");
+        Long seat = f.seatIds().get(0);
+        holdService.holdSeats(priya, f.eventId(), List.of(seat));
+        BookingResult booking = bookingService.confirm(priya, f.eventId(), List.of(seat), "key-p");
+
+        assertThatThrownBy(() -> bookingService.cancel(rahul, booking.bookingId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThat(bookingRepository.findById(booking.bookingId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(statusOf(seat)).isEqualTo(SeatStatus.BOOKED);
+    }
+
+
 }
