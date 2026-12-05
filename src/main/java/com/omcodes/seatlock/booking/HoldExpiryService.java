@@ -60,6 +60,24 @@ public class HoldExpiryService {
     }
 
     private boolean releaseIfExpired(Long holdId,Instant now){
-        
+        try{
+            Boolean released  =tx.execute(status -> {
+                SeatHold hold = seatHoldRepository.findById(holdId).orElse(null);
+                if(hold==null || !hold.isExpired(now)){
+                    return false;
+                }
+                EventSeat seat = hold.getEventSeat();
+                if (seat.getStatus() == SeatStatus.HELD) {
+                    seat.release();
+                }
+                seatHoldRepository.delete(hold);
+                seatHoldRepository.flush();
+                return true;
+            });
+            return Boolean.TRUE.equals(released);
+        }catch (OptimisticLockingFailureException e) {
+            log.debug("Hold {} changed during the sweep, leaving it for the next run", holdId);
+            return false;
+        }
     }
 }
