@@ -1,0 +1,65 @@
+package com.omcodes.seatlock.booking;
+
+import com.omcodes.seatlock.event.EventSeat;
+import com.omcodes.seatlock.event.SeatStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+
+@Service
+public class HoldExpiryService {
+    private static final Logger log = LoggerFactory.getLogger(HoldExpiryService.class);
+    private static final int BATCH_SIZE = 100;
+
+    private final SeatHoldRepository seatHoldRepository;
+    private final Clock clock;
+    private final TransactionTemplate tx;
+    private final TransactionTemplate readOnlyTx;
+
+    public HoldExpiryService(SeatHoldRepository seatHoldRepository,
+                             PlatformTransactionManager transactionManager,
+                             Clock clock){
+        this.seatHoldRepository = seatHoldRepository;
+        this.clock = clock;
+        this.tx = new TransactionTemplate(transactionManager);
+        this.readOnlyTx = new TransactionTemplate(transactionManager);
+        this.readOnlyTx.setReadOnly(true);
+    }
+
+    public int sweep(){
+        int total = 0;
+        while(true){
+            Instant now = clock.instant();
+            List<Long> holdIds = readOnlyTx.execute(status ->
+                    seatHoldRepository.findTop100ByExpiresAtLessThanEqualOrderByExpiresAtAsc(now).stream())
+                    .map(SeatHold::getId)
+                    .toList();
+            if(holdIds==null || holdIds.isEmpty()){
+                return total;
+            }
+
+            int releasedInBatch = 0;
+            for(Long holdId:holdIds){
+                if(releaseIfExpired(holdId,now)){
+                    releasedInBatch++;
+                }
+            }
+            total+=releasedInBatch;
+
+            if(releasedInBatch==0 || holdIds.size()<BATCH_SIZE){
+                return total;
+            }
+        }
+    }
+
+    private boolean releaseIfExpired(Long holdId,Instant now){
+        
+    }
+}
