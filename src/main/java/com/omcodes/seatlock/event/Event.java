@@ -35,6 +35,10 @@ public class Event {
     @Column(name = "status", nullable = false, length = 20)
     private EventStatus status;
 
+    @Version
+    @Column(name = "version",nullable = false)
+    private long version;
+
     public Event(Venue venue, String title, String category, Instant startsAt) {
         this.venue = venue;
         this.title = title;

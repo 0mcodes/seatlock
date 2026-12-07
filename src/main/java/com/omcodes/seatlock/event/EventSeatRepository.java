@@ -28,6 +28,8 @@ public interface EventSeatRepository extends JpaRepository<EventSeat, Long> {
         SeatStatus getStatus();
     }
 
+    long countByEventId(Long eventId);
+
     @Query("""
             select es.id as id, es.status as status
             from EventSeat es
@@ -42,8 +44,10 @@ public interface EventSeatRepository extends JpaRepository<EventSeat, Long> {
             select cast(:eventId as bigint), vs.id, 'AVAILABLE', cast(:price as numeric), 0
             from venue_seats vs
             where vs.venue_id = :venueId
+              and vs.tier = :tier
             """, nativeQuery = true)
     int createForEvent(@Param("eventId") Long eventId,
                        @Param("venueId") Long venueId,
+                       @Param("tier") String tier,
                        @Param("price") BigDecimal price);
 }
