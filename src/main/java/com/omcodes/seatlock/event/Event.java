@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.omcodes.seatlock.common.exception.ConflictException;
 
 import java.time.Instant;
 
@@ -49,7 +50,7 @@ public class Event {
 
     public void updateDetails(String title, String category, Instant startsAt) {
         if (status == EventStatus.CANCELLED) {
-            throw new IllegalStateException("Cancelled events cannot be edited");
+            throw new ConflictException("Cancelled events cannot be edited");
         }
         this.title = title;
         this.category = category;
@@ -58,28 +59,28 @@ public class Event {
 
     public void putOnSale() {
         if (status != EventStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft event can be put on sale");
+            throw new ConflictException("Only a draft event can be put on sale");
         }
         status = EventStatus.ON_SALE;
     }
 
     public void markSoldOut() {
         if (status != EventStatus.ON_SALE) {
-            throw new IllegalStateException("Only an on-sale event can sell out");
+            throw new ConflictException("Only an on-sale event can sell out");
         }
         status = EventStatus.SOLD_OUT;
     }
 
     public void reopenSales() {
         if (status != EventStatus.SOLD_OUT) {
-            throw new IllegalStateException("Only a sold-out event can reopen");
+            throw new ConflictException("Only a sold-out event can reopen");
         }
         status = EventStatus.ON_SALE;
     }
 
     public void cancel() {
         if (status == EventStatus.CANCELLED) {
-            throw new IllegalStateException("Event is already cancelled");
+            throw new ConflictException("Event is already cancelled");
         }
         status = EventStatus.CANCELLED;
     }

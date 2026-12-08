@@ -61,24 +61,16 @@ public class EventAdminService {
         try {
             return tx.execute(status -> {
                 Event event = eventRepository.findById(eventId)
-                        .orElseThrow(() -> new ResourceNotFoundException(
-                                "Event " + eventId + " not found"));
-
+                        .orElseThrow(() -> new ResourceNotFoundException("Event " + eventId + " not found"));
                 change.accept(event);
-
-                return new AdminEventResult(
-                        event.getId(),
-                        event.getVenue().getId(),
-                        event.getTitle(),
-                        event.getStartsAt(),
-                        event.getStatus(),
-                        eventSeatRepository.countByEventId(eventId));
+                return new AdminEventResult(event.getId(), event.getVenue().getId(), event.getTitle(),
+                        event.getStartsAt(), event.getStatus(), eventSeatRepository.countByEventId(eventId));
             });
         } catch (OptimisticLockingFailureException e) {
-            throw new ConflictException(
-                    "The event was changed by someone else. Please retry.");
+            throw new ConflictException("The event was changed by someone else. Please retry.");
         }
     }
+
     private void validate(CreateEventCommand command) {
         if (command == null || command.venueId() == null) {
             throw new InvalidRequestException("Venue is required");
