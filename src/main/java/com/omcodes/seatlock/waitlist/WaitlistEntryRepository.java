@@ -4,13 +4,27 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, Long> {
 
-    boolean existsByEventIdAndUserId(Long eventId, Long userId);
+    Optional<WaitlistEntry> findByEventIdAndUserIdAndStatusIn(Long eventId, Long userId,
+                                                              Collection<WaitlistStatus> statuses);
 
-    Optional<WaitlistEntry> findByEventIdAndUserId(Long eventId, Long userId);
+    boolean existsByEventIdAndStatus(Long eventId, WaitlistStatus status);
+
+    @Query("""
+            select count(w) from WaitlistEntry w
+            where w.event.id = :eventId
+              and w.status = :status
+              and (w.createdAt < :createdAt or (w.createdAt = :createdAt and w.id < :id))
+            """)
+    long countAhead(@Param("eventId") Long eventId,
+                    @Param("status") WaitlistStatus status,
+                    @Param("createdAt") Instant createdAt,
+                    @Param("id") Long id);
 
     long countByEventIdAndStatus(Long eventId, WaitlistStatus status);
 

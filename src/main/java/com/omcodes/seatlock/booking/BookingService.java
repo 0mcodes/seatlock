@@ -4,14 +4,10 @@ import com.omcodes.seatlock.common.exception.ConflictException;
 import com.omcodes.seatlock.common.exception.IdempotencyKeyReusedException;
 import com.omcodes.seatlock.common.exception.InvalidRequestException;
 import com.omcodes.seatlock.common.exception.ResourceNotFoundException;
-import com.omcodes.seatlock.event.Event;
-import com.omcodes.seatlock.event.EventRepository;
-import com.omcodes.seatlock.event.EventSeat;
-import com.omcodes.seatlock.event.EventSeatRepository;
-import com.omcodes.seatlock.event.EventStatus;
+import com.omcodes.seatlock.common.persistence.ConstraintViolations;
+import com.omcodes.seatlock.event.*;
 import com.omcodes.seatlock.user.User;
 import com.omcodes.seatlock.user.UserRepository;
-import lombok.Data;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -20,11 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -65,7 +57,7 @@ public class BookingService {
         } catch (OptimisticLockingFailureException e) {
             return replayOrConflict(userId, eventId, seatIds, idempotencyKey);
         } catch (DataIntegrityViolationException e) {
-            if (HoldService.isUniqueViolation(e)) {
+            if (ConstraintViolations.isUniqueViolation(e)) {
                 return replayOrConflict(userId, eventId, seatIds, idempotencyKey);
             }
             throw e;

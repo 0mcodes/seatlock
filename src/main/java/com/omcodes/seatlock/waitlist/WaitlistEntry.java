@@ -54,4 +54,11 @@ public class WaitlistEntry {
         }
         status = WaitlistStatus.EXPIRED;
     }
+
+    public void fulfill(){
+        if(status!=WaitlistStatus.FULFILLED){
+            throw new IllegalStateException("Only a notified entry can be fulfilled");
+        }
+        status = WaitlistStatus.FULFILLED;
+    }
 }

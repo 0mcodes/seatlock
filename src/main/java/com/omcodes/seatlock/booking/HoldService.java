@@ -4,25 +4,17 @@ import com.omcodes.seatlock.common.exception.ConflictException;
 import com.omcodes.seatlock.common.exception.InvalidRequestException;
 import com.omcodes.seatlock.common.exception.ResourceNotFoundException;
 import com.omcodes.seatlock.common.exception.SeatUnavailableException;
-import com.omcodes.seatlock.event.Event;
-import com.omcodes.seatlock.event.EventRepository;
-import com.omcodes.seatlock.event.EventSeat;
-import com.omcodes.seatlock.event.EventSeatRepository;
-import com.omcodes.seatlock.event.EventStatus;
-import com.omcodes.seatlock.event.SeatStatus;
+import com.omcodes.seatlock.common.persistence.ConstraintViolations;
+import com.omcodes.seatlock.event.*;
 import com.omcodes.seatlock.user.User;
 import com.omcodes.seatlock.user.UserRepository;
-import io.micrometer.core.instrument.config.validate.Validated;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Date;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,11 +23,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
+
 @Service
 public class HoldService {
     static final int MAX_SEATS_PER_EVENT = 4;
-    private static final String UNIQUE_VIOLATION = "23505";
-
 
     private final EventRepository eventRepository;
     private final EventSeatRepository eventSeatRepository;
@@ -72,7 +63,7 @@ public class HoldService {
         }catch (OptimisticLockingFailureException e){
             throw new SeatUnavailableException(currentlyUnavailable(eventId,seatIds));
         }catch (DataIntegrityViolationException e){
-            if(isUniqueViolation(e)){
+            if(ConstraintViolations.isUniqueViolation(e)){
                 throw new SeatUnavailableException(currentlyUnavailable(eventId,seatIds));
             }
             throw e;
@@ -94,10 +85,6 @@ public class HoldService {
         }
     }
 
-    static boolean isUniqueViolation(DataIntegrityViolationException e){
-        Throwable root = NestedExceptionUtils.getMostSpecificCause(e);
-        return root instanceof SQLException sql && UNIQUE_VIOLATION.equals(sql.getSQLState());
-    }
 
     private List<Long> currentlyUnavailable(Long eventId, List<Long> seatIds){
         List<Long> unavailalbe = readOnlyTx.execute(status ->
