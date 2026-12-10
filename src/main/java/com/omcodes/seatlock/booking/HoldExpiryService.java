@@ -22,12 +22,12 @@ public class HoldExpiryService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final TransactionTemplate readOnlyTx;
-    private final WaitListHandoff waitlistHandoff;
+    private final WaitlistHandoff waitlistHandoff;
 
     public HoldExpiryService(SeatHoldRepository seatHoldRepository,
                              PlatformTransactionManager transactionManager,
                              Clock clock,
-                             WaitListHandoff waitListHandoff){
+                             WaitlistHandoff waitListHandoff){
         this.seatHoldRepository = seatHoldRepository;
         this.clock = clock;
         this.waitlistHandoff = waitListHandoff;

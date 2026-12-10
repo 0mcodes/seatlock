@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 @Component
-public class WaitListHandoff {
+public class WaitlistHandoff {
 
-    private static final Logger log = LoggerFactory.getLogger(WaitListHandoff.class);
+    private static final Logger log = LoggerFactory.getLogger(WaitlistHandoff.class);
 
     private final WaitlistEntryRepository waitlistEntryRepository;
     private final SeatHoldRepository seatHoldRepository;
@@ -30,7 +30,7 @@ public class WaitListHandoff {
         this.holdTtl = holdTtl;
     }
 
-    public boolean offer(EventSeat seat,Instant now){
+    public boolean offer(EventSeat seat, Instant now) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException(
                     "offer() must run inside the transaction that freed the seat: the row lock lasts only until commit");
@@ -52,8 +52,4 @@ public class WaitListHandoff {
                 seat.getId(), entry.getUser().getId(), now.plus(holdTtl));
         return true;
     }
-
-
-
-
 }

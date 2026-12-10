@@ -1,11 +1,13 @@
 package com.omcodes.seatlock.waitlist;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, Long> {
@@ -37,4 +39,15 @@ public interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, Lo
             for update skip locked
             """, nativeQuery = true)
     Optional<WaitlistEntry> lockNextWaiting(@Param("eventId") Long eventId);
+
+    @Query("""
+            select es.id from EventSeat es
+            where es.status = com.omcodes.seatlock.event.SeatStatus.AVAILABLE
+              and es.event.status = com.omcodes.seatlock.event.EventStatus.ON_SALE
+              and exists (select 1 from WaitlistEntry w
+                          where w.event = es.event
+                            and w.status = com.omcodes.seatlock.waitlist.WaitlistStatus.WAITING)
+            order by es.id
+            """)
+    List<Long> findFreeSeatIdsForWaitingEvents(Pageable pageable);
 }
