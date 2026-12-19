@@ -56,7 +56,7 @@ public class WaitlistEntry {
     }
 
     public void fulfill(){
-        if(status!=WaitlistStatus.FULFILLED){
+        if(status!=WaitlistStatus.NOTIFIED){
             throw new IllegalStateException("Only a notified entry can be fulfilled");
         }
         status = WaitlistStatus.FULFILLED;

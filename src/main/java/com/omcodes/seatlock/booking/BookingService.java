@@ -8,6 +8,7 @@ import com.omcodes.seatlock.common.persistence.ConstraintViolations;
 import com.omcodes.seatlock.event.*;
 import com.omcodes.seatlock.user.User;
 import com.omcodes.seatlock.user.UserRepository;
+import com.omcodes.seatlock.waitlist.WaitlistEntry;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -30,12 +31,14 @@ public class BookingService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final TransactionTemplate readOnlyTx;
+    private final WaitlistHandoff waitlistHandoff;
 
     public BookingService(EventRepository eventRepository,
                           EventSeatRepository eventSeatRepository,
                           SeatHoldRepository seatHoldRepository,
                           BookingRepository bookingRepository,
                           UserRepository userRepository,
+                          WaitlistHandoff waitlistHandoff,
                           PlatformTransactionManager transactionManager,
                           Clock clock) {
         this.eventRepository = eventRepository;
@@ -43,6 +46,7 @@ public class BookingService {
         this.seatHoldRepository = seatHoldRepository;
         this.bookingRepository = bookingRepository;
         this.userRepository = userRepository;
+        this.waitlistHandoff = waitlistHandoff;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
         this.readOnlyTx = new TransactionTemplate(transactionManager);
@@ -144,6 +148,7 @@ public class BookingService {
             seat.book();
             booking.addItem(seat, seat.getPrice());
         }
+        usedHolds.forEach(SeatHold::onConfirmed);
         seatHoldRepository.deleteAll(usedHolds);
         bookingRepository.saveAndFlush(booking);
 
@@ -191,6 +196,11 @@ public class BookingService {
         booking.cancel();
         seats.forEach(EventSeat::release);
         bookingRepository.saveAndFlush(booking);
+
+        Instant now = clock.instant();
+        for (EventSeat seat : seats) {
+            waitlistHandoff.offer(seat, now);
+        }
 
         return toResult(booking, false);
     }

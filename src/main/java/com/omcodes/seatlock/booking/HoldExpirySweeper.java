@@ -22,8 +22,9 @@ public class HoldExpirySweeper {
     public void run() {
         try {
             int released = holdExpiryService.sweep();
-            if (released > 0) {
-                log.info("Released {} expired seat holds", released);
+            int handedOff = holdExpiryService.reconcileWaitlists();
+            if (released > 0 || handedOff>0) {
+                log.info("Released {} expired seat holds, handed {} free seats to waitlist.", released);
             }
         } catch (RuntimeException e) {
             log.error("Hold expiry sweep failed", e);

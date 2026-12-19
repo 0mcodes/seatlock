@@ -8,6 +8,8 @@ import com.omcodes.seatlock.common.persistence.ConstraintViolations;
 import com.omcodes.seatlock.event.*;
 import com.omcodes.seatlock.user.User;
 import com.omcodes.seatlock.user.UserRepository;
+import com.omcodes.seatlock.waitlist.WaitlistEntryRepository;
+import com.omcodes.seatlock.waitlist.WaitlistStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -32,6 +34,7 @@ public class HoldService {
     private final EventSeatRepository eventSeatRepository;
     private final SeatHoldRepository seatHoldRepository;
     private final UserRepository userRepository;
+    private final WaitlistEntryRepository waitlistEntryRepository;
     private final Clock clock;
     private final Duration holdTtl;
     private final TransactionTemplate tx;
@@ -41,6 +44,7 @@ public class HoldService {
                        EventSeatRepository eventSeatRepository,
                        SeatHoldRepository seatHoldRepository,
                        UserRepository userRepository,
+                       WaitlistEntryRepository waitlistEntryRepository,
                        PlatformTransactionManager transactionManager,
                        Clock clock,
                        @Value("${seatlock.hold.ttl:PT10M}") Duration holdTtl){
@@ -48,6 +52,7 @@ public class HoldService {
         this.eventSeatRepository = eventSeatRepository;
         this.seatHoldRepository = seatHoldRepository;
         this.userRepository = userRepository;
+        this.waitlistEntryRepository = waitlistEntryRepository;
         this.clock = clock;
         this.holdTtl = holdTtl;
         this.tx = new TransactionTemplate(transactionManager);
@@ -116,7 +121,7 @@ public class HoldService {
             throw new ConflictException("At most "+MAX_SEATS_PER_EVENT+" allowed");
         }
 
-        reclaimExpiredHolds(seats,now);
+        reclaimExpiredHolds(eventId,seats,now);
 
         List<Long> unavailable = seats.stream()
                 .filter(seat -> !seat.isAvailable())
@@ -143,7 +148,11 @@ public class HoldService {
         return new HoldResult(eventId, held, now.plus(holdTtl));
     }
 
-    private void reclaimExpiredHolds(List<EventSeat> seats,Instant now){
+    private void reclaimExpiredHolds(Long eventId,List<EventSeat> seats,Instant now){
+
+        if (waitlistEntryRepository.existsByEventIdAndStatus(eventId, WaitlistStatus.WAITING)) {
+            return;
+        }
         List<Long> heldSeatIds = seats.stream()
                 .filter(seat->seat.getStatus()==SeatStatus.HELD)
                 .map(EventSeat::getId)
