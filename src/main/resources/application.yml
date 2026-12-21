@@ -1,7 +1,8 @@
 spring:
   application:
     name: seatlock
-
+  profiles:
+    default: local
   jpa:
     open-in-view: false
     hibernate:
