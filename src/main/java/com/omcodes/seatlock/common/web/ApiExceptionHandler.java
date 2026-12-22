@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import com.omcodes.seatlock.common.exception.AuthenticationFailedException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 
 import java.net.URI;
 import java.util.List;
@@ -71,6 +74,23 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         log.error("Unhandled exception", ex);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, "internal-error", "Internal error",
                 "An unexpected error occurred. Quote the trace id when reporting it.");
+    }
+
+    @ExceptionHandler(AuthenticationFailedException.class)
+    ResponseEntity<ProblemDetail> invalidCredentials(AuthenticationFailedException ex) {
+        return respond(HttpStatus.UNAUTHORIZED, "invalid-credentials", "Invalid credentials", ex.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ProblemDetail> unauthorized(AuthenticationException ex) {
+        return respond(HttpStatus.UNAUTHORIZED, "unauthorized", "Authentication required",
+                "A valid access token is required.");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ProblemDetail> forbidden(AccessDeniedException ex) {
+        return respond(HttpStatus.FORBIDDEN, "forbidden", "Forbidden",
+                "You do not have permission to perform this action.");
     }
 
     @Override
