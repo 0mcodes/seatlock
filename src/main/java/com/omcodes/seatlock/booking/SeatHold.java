@@ -20,7 +20,7 @@ import java.time.Instant;
 public class SeatHold {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long Id;
+    private Long id;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "event_seat_id",nullable = false,unique = true)

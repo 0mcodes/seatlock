@@ -1,0 +1,4 @@
+seatlock:
+  security:
+    jwt:
+      secret: local-dev-secret-not-for-production-use-0123456789abcdef
